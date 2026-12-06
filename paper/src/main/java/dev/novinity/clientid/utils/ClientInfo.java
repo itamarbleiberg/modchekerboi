@@ -11,7 +11,7 @@ import java.util.Properties;
  * The ClientID mod build this plugin accepts. Written into the plugin at build time from the mod JAR,
  * so the plugin and the mod always come as a matching pair.
  */
-public record ClientInfo(String version, String sha256, String fileName) {
+public record ClientInfo(String version, String sha256, String sha1, String fileName) {
     public static ClientInfo load(JavaPlugin plugin) {
         try (InputStream in = plugin.getResource("clientid-client.properties")) {
             if (in == null) throw new IllegalStateException("clientid-client.properties is missing from the plugin JAR");
@@ -19,10 +19,11 @@ public record ClientInfo(String version, String sha256, String fileName) {
             properties.load(in);
             String version = properties.getProperty("version", "");
             String sha256 = properties.getProperty("sha256", "");
-            if (version.isEmpty() || sha256.length() != 64) {
+            String sha1 = properties.getProperty("sha1", "");
+            if (version.isEmpty() || sha256.length() != 64 || sha1.length() != 40) {
                 throw new IllegalStateException("clientid-client.properties is incomplete");
             }
-            return new ClientInfo(version, sha256, properties.getProperty("file", ""));
+            return new ClientInfo(version, sha256, sha1, properties.getProperty("file", ""));
         } catch (IOException e) {
             throw new UncheckedIOException(e);
         }

@@ -1,31 +1,36 @@
 package com.novinitygames.clientid.client.records;
 
 import com.novinitygames.clientid.ClientID;
-import io.netty.buffer.ByteBuf;
+import net.minecraft.network.PacketByteBuf;
 import net.minecraft.network.codec.PacketCodec;
-import net.minecraft.network.codec.PacketCodecs;
 import net.minecraft.network.packet.CustomPayload;
 import net.minecraft.util.Identifier;
 
-import java.util.List;
-
 /**
- * The client's answer to {@link CheckRequestS2CPayload}: its ClientID version, the SHA-256 of its
- * ClientID JAR, its mod IDs and its enabled resource packs.
+ * The client's answer to the ClientID check: its ClientID version, the SHA-256 of its ClientID JAR,
+ * and the compressed {@link com.novinitygames.clientid.report.ClientDetails}.
+ *
+ * <p>Version and hash come first and uncompressed in every ClientID build, so a server can always
+ * read them and tell players with another version which version it needs.
  */
-public record CheckResponseC2SPayload(String version, String jarHash, List<String> mods, List<String> packs) implements CustomPayload {
-    public static final int MAX_NAME_LENGTH = 256;
-    public static final int MAX_MODS = 2048;
-    public static final int MAX_PACKS = 512;
-
+public record CheckResponseC2SPayload(String version, String jarHash, byte[] details) implements CustomPayload {
     public static final Id<CheckResponseC2SPayload> ID = new Id<>(Identifier.of(ClientID.MOD_ID, "check_response"));
-    public static final PacketCodec<ByteBuf, CheckResponseC2SPayload> CODEC = PacketCodec.tuple(
-            PacketCodecs.string(128), CheckResponseC2SPayload::version,
-            PacketCodecs.string(128), CheckResponseC2SPayload::jarHash,
-            PacketCodecs.string(MAX_NAME_LENGTH).collect(PacketCodecs.toList(MAX_MODS)), CheckResponseC2SPayload::mods,
-            PacketCodecs.string(MAX_NAME_LENGTH).collect(PacketCodecs.toList(MAX_PACKS)), CheckResponseC2SPayload::packs,
-            CheckResponseC2SPayload::new
-    );
+    public static final PacketCodec<PacketByteBuf, CheckResponseC2SPayload> CODEC =
+            PacketCodec.of(CheckResponseC2SPayload::write, CheckResponseC2SPayload::read);
+
+    private void write(PacketByteBuf buf) {
+        buf.writeString(version, 128);
+        buf.writeString(jarHash, 128);
+        buf.writeBytes(details);
+    }
+
+    private static CheckResponseC2SPayload read(PacketByteBuf buf) {
+        String version = buf.readString(128);
+        String jarHash = buf.readString(128);
+        byte[] details = new byte[buf.readableBytes()];
+        buf.readBytes(details);
+        return new CheckResponseC2SPayload(version, jarHash, details);
+    }
 
     @Override
     public Id<? extends CustomPayload> getId() {

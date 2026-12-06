@@ -1,6 +1,6 @@
 package com.novinitygames.clientid.client.util;
 
-import com.novinitygames.clientid.client.records.CheckResponseC2SPayload;
+import com.novinitygames.clientid.report.ClientDetails;
 import net.fabricmc.loader.api.FabricLoader;
 import net.fabricmc.loader.api.ModContainer;
 import net.fabricmc.loader.api.metadata.ModMetadata;
@@ -37,8 +37,8 @@ public class ListerUtil {
             // getString() instead of getLiteralString(): packs with translated names (built-in and
             // mod-provided packs) returned null before and were left out of the list.
             String name = display == null ? profile.getId() : display.getString();
-            if (name.length() > CheckResponseC2SPayload.MAX_NAME_LENGTH) {
-                name = name.substring(0, CheckResponseC2SPayload.MAX_NAME_LENGTH);
+            if (name.length() > ClientDetails.MAX_TEXT) {
+                name = name.substring(0, ClientDetails.MAX_TEXT);
             }
             list.add(name);
         }

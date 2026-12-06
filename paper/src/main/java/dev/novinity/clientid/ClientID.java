@@ -6,6 +6,8 @@ import dev.novinity.clientid.listeners.PlayerListeners;
 import dev.novinity.clientid.packet.PluginMessages;
 import dev.novinity.clientid.utils.ClientInfo;
 import dev.novinity.clientid.utils.ConfigManager;
+import dev.novinity.clientid.utils.FlaggedMod;
+import dev.novinity.clientid.utils.ModrinthLookup;
 import dev.novinity.clientid.utils.Settings;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
@@ -27,22 +29,29 @@ public final class ClientID extends JavaPlugin {
     /** Cookie key the ClientID mod treats as "send your report". */
     public static final NamespacedKey CHECK_REQUEST_KEY = new NamespacedKey(NAMESPACE, "check");
 
-    /** What each checked player's game reported, keyed by UUID. Used by /clientid viewmods and viewpacks. */
+    /** What each checked player's game reported, keyed by UUID. Used by the view, flagged, kick and trust commands. */
     public final Map<UUID, ClientData> clientData = new ConcurrentHashMap<>();
 
     private ClientInfo clientInfo;
+    private ModrinthLookup modrinth;
     /** Null while config.yml has an error: then every join is refused instead of running with unknown rules. */
     private volatile Settings settings;
 
-    public record ClientData(String version, List<String> mods, List<String> packs) {
+    /** @param flagged mod files not found on Modrinth and not trusted, shown to admins */
+    public record ClientData(String version, List<String> mods, List<String> packs, List<FlaggedMod> flagged) {
         public ClientData withPacks(List<String> newPacks) {
-            return new ClientData(version, mods, newPacks);
+            return new ClientData(version, mods, newPacks, flagged);
+        }
+
+        public ClientData withFlagged(List<FlaggedMod> newFlagged) {
+            return new ClientData(version, mods, packs, newFlagged);
         }
     }
 
     @Override
     public void onEnable() {
         clientInfo = ClientInfo.load(this);
+        modrinth = new ModrinthLookup(getPluginMeta().getVersion());
         try {
             settings = ConfigManager.load(this);
         } catch (Exception e) {
@@ -83,6 +92,10 @@ public final class ClientID extends JavaPlugin {
 
     public ClientInfo clientInfo() {
         return clientInfo;
+    }
+
+    public ModrinthLookup modrinth() {
+        return modrinth;
     }
 
     public Settings settings() {

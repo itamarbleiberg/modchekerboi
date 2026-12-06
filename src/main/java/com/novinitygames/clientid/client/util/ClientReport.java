@@ -2,6 +2,7 @@ package com.novinitygames.clientid.client.util;
 
 import com.novinitygames.clientid.ClientID;
 import com.novinitygames.clientid.client.records.CheckResponseC2SPayload;
+import com.novinitygames.clientid.report.ClientDetails;
 import net.minecraft.util.Identifier;
 
 public final class ClientReport {
@@ -17,11 +18,11 @@ public final class ClientReport {
 
     /** Must be called on the client thread, because it reads the enabled resource packs. */
     public static CheckResponseC2SPayload create() {
+        ClientDetails details = new ClientDetails(ListerUtil.getMods(), ListerUtil.getEnabledPacks(), ModFiles.get());
         return new CheckResponseC2SPayload(
                 ClientID.VERSION,
                 ClientID.JAR_SHA256 == null ? "" : ClientID.JAR_SHA256,
-                ListerUtil.getMods(),
-                ListerUtil.getEnabledPacks()
+                details.encodeCompressed()
         );
     }
 }

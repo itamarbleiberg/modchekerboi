@@ -26,6 +26,24 @@ blacklist:
 whitelist:
   - legacy-freecam
 
+# Mod IDs every player must have to join, for example "sodium". Players missing any of them are
+# kicked with a list of the mods they need. /clientid viewmods shows a player's mod IDs.
+requiredMods: []
+
+# Look up every mod file a player has on Modrinth, by the file's SHA-1. Files that are not published
+# there are flagged. Lunar Client's Fabric mods come from Modrinth, so they are found too.
+# This server contacts api.modrinth.com for it.
+checkUnknownMods: true
+
+# What happens when a player has flagged mods:
+#   notify: the player joins, and admins are shown the mods with buttons to kick the player or trust the mods.
+#   kick:   the player is kicked with a list of the flagged mods.
+unknownModAction: notify
+
+# Mods that are never flagged, for example mods only published on CurseForge.
+# A SHA-1 trusts that exact file (the Trust button adds these). A mod ID trusts any file with that ID.
+trustedMods: []
+
 # Player names or UUIDs that skip every check: they can join without the mod and with any mods or packs.
 # Prefer UUIDs. On offline-mode servers anyone can join with any name.
 playerBypass: []

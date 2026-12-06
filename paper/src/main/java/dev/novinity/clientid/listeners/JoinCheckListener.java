@@ -6,8 +6,10 @@ import dev.novinity.clientid.packet.ClientReport;
 import dev.novinity.clientid.packet.PayloadReader;
 import dev.novinity.clientid.utils.CheckUtils;
 import dev.novinity.clientid.utils.ClientInfo;
+import dev.novinity.clientid.utils.FlaggedMod;
 import dev.novinity.clientid.utils.GeyserUtils;
 import dev.novinity.clientid.utils.KickMessages;
+import dev.novinity.clientid.utils.Notifications;
 import dev.novinity.clientid.utils.Settings;
 import io.papermc.paper.connection.PlayerConfigurationConnection;
 import io.papermc.paper.connection.PlayerConnection;
@@ -17,8 +19,13 @@ import org.bukkit.Bukkit;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
 
+import java.io.IOException;
+import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
@@ -118,8 +125,18 @@ public final class JoinCheckListener implements Listener {
         }
 
         ClientReport report;
+        ClientReport.Details details;
         try {
             report = ClientReport.decode(data);
+            if (!client.version().equals(report.version())) {
+                // Other versions send their details in another format, so only the version is read.
+                if (enforce) {
+                    plugin.getLogger().warning(name + " has ClientID " + forLog(report.version()) + " but this server requires exactly " + client.version());
+                    connection.disconnect(KickMessages.wrongVersion(client, report.version(), settings));
+                }
+                return;
+            }
+            details = report.details();
         } catch (PayloadReader.MalformedPayloadException e) {
             if (enforce) {
                 plugin.getLogger().warning(name + " sent an invalid ClientID report (" + e.getMessage() + ")");
@@ -128,15 +145,31 @@ public final class JoinCheckListener implements Listener {
             return;
         }
 
+        List<FlaggedMod> flagged = List.of();
         if (enforce) {
-            Component failure = evaluate(name, report, client, settings);
+            Component failure = evaluate(name, report, details, client, settings);
             if (failure != null) {
                 connection.disconnect(failure);
                 return;
             }
+            if (settings.checkUnknownMods()) {
+                try {
+                    flagged = findUnknownMods(details, client, settings);
+                } catch (IOException e) {
+                    String reason = e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage();
+                    Bukkit.getScheduler().runTask(plugin, () -> Notifications.lookupFailed(plugin, name, reason));
+                }
+                if (!flagged.isEmpty() && settings.kickUnknownMods()) {
+                    plugin.getLogger().warning(name + " was kicked for mods that are not on Modrinth:");
+                    flagged.forEach(mod -> plugin.getLogger().warning("- " + mod.display() + (mod.sha1().isEmpty() ? "" : " SHA-1 " + mod.sha1())));
+                    connection.disconnect(KickMessages.unknownMods(flagged));
+                    return;
+                }
+            }
         }
         if (uuid != null) {
-            plugin.clientData.put(uuid, new ClientID.ClientData(report.version(), report.mods(), report.packs()));
+            // Admins are told about flagged mods when the player has joined (PlayerListeners).
+            plugin.clientData.put(uuid, new ClientID.ClientData(report.version(), details.mods(), details.packs(), flagged));
         }
     }
 
@@ -169,27 +202,62 @@ public final class JoinCheckListener implements Listener {
     }
 
     /** @return the kick message, or null if the player may join */
-    private Component evaluate(String name, ClientReport report, ClientInfo client, Settings settings) {
+    private Component evaluate(String name, ClientReport report, ClientReport.Details details, ClientInfo client, Settings settings) {
         Logger logger = plugin.getLogger();
-        if (!client.version().equals(report.version())) {
-            logger.warning(name + " has ClientID " + forLog(report.version()) + " but this server requires exactly " + client.version());
-            return KickMessages.wrongVersion(client, report.version(), settings);
-        }
         if (settings.requireIdenticalJar() && !client.sha256().equalsIgnoreCase(report.jarHash())) {
             logger.warning(name + "'s ClientID JAR does not match the one this server accepts (SHA-256: "
                     + (report.jarHash().isEmpty() ? "unavailable" : forLog(report.jarHash())) + ")");
             return KickMessages.modifiedJar(client, settings);
         }
+        // Banned and required mods can't be checked on a cut-down list.
+        if (details.listsTruncated()) {
+            logger.warning(name + " has more mods or resource packs than ClientID can check");
+            return KickMessages.tooManyMods();
+        }
 
         boolean log = settings.logModsOnJoin();
         if (log) logger.info(name + "'s Mods:");
-        List<String> bannedMods = CheckUtils.findBanned(report.mods(), settings, logger, log);
+        List<String> bannedMods = CheckUtils.findBanned(details.mods(), settings, logger, log);
         if (log) logger.info(name + "'s Enabled Packs:");
-        List<String> bannedPacks = CheckUtils.findBanned(report.packs(), settings, logger, log);
-        if (!bannedMods.isEmpty() || !bannedPacks.isEmpty()) {
-            return KickMessages.bannedContent(bannedMods, bannedPacks);
+        List<String> bannedPacks = CheckUtils.findBanned(details.packs(), settings, logger, log);
+
+        Set<String> installed = new HashSet<>();
+        details.mods().forEach(mod -> installed.add(mod.toLowerCase(Locale.ROOT)));
+        List<String> missing = settings.requiredMods().stream().filter(mod -> !installed.contains(mod)).toList();
+        if (!missing.isEmpty()) logger.info(name + " is missing required mods: " + String.join(", ", missing));
+
+        if (!bannedMods.isEmpty() || !bannedPacks.isEmpty() || !missing.isEmpty()) {
+            return KickMessages.failedCheck(bannedMods, bannedPacks, missing);
         }
         return null;
+    }
+
+    /**
+     * The player's mod files that Modrinth doesn't publish and that aren't trusted. ClientID's own file
+     * isn't on Modrinth; it was already checked by its SHA-256.
+     */
+    private List<FlaggedMod> findUnknownMods(ClientReport.Details details, ClientInfo client, Settings settings)
+            throws IOException, InterruptedException {
+        List<ClientReport.ModFile> toCheck = new ArrayList<>();
+        for (ClientReport.ModFile file : details.files()) {
+            boolean isClientId = ClientID.NAMESPACE.equals(file.modId())
+                    && (client.sha1().equalsIgnoreCase(file.sha1()) || !settings.requireIdenticalJar());
+            if (!isClientId && !settings.isTrusted(file.modId(), file.sha1())) toCheck.add(file);
+        }
+
+        Set<String> hashes = new HashSet<>();
+        for (ClientReport.ModFile file : toCheck) {
+            if (!file.sha1().isEmpty()) hashes.add(file.sha1());
+        }
+        Set<String> published = hashes.isEmpty() ? Set.of() : plugin.modrinth().findPublished(hashes);
+
+        List<FlaggedMod> flagged = new ArrayList<>();
+        for (ClientReport.ModFile file : toCheck) {
+            if (file.sha1().isEmpty() || !published.contains(file.sha1())) flagged.add(FlaggedMod.of(file));
+        }
+        // The report had to leave mod files out to fit. They couldn't be checked, so that is flagged too.
+        if (details.filesTruncated()) flagged.add(FlaggedMod.truncated());
+        return List.copyOf(flagged);
     }
 
     /** Text from the player's game, made safe to write to the console (no line breaks or control codes). */

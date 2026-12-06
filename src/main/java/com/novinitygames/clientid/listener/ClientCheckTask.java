@@ -4,6 +4,7 @@ import com.mojang.authlib.GameProfile;
 import com.novinitygames.clientid.ClientID;
 import com.novinitygames.clientid.client.records.CheckRequestS2CPayload;
 import com.novinitygames.clientid.client.records.CheckResponseC2SPayload;
+import com.novinitygames.clientid.report.ClientDetails;
 import com.novinitygames.clientid.utils.CheckUtils;
 import com.novinitygames.clientid.utils.KickMessages;
 import net.fabricmc.api.EnvType;
@@ -18,6 +19,7 @@ import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Consumer;
+import java.util.zip.DataFormatException;
 
 /**
  * Runs while the player is on the "Joining world" screen (configuration phase). The player cannot
@@ -111,10 +113,20 @@ public final class ClientCheckTask implements ServerPlayerConfigurationTask {
         }
         WAITING.remove(handler);
 
+        // Only this exact version's report format is read. Other versions are told which version to get.
+        ClientDetails details = null;
+        if (ClientID.VERSION.equals(response.version())) {
+            try {
+                details = ClientDetails.decodeCompressed(response.details());
+            } catch (DataFormatException e) {
+                ClientID.LOGGER.warn("Could not read {}'s ClientID report: {}", profile.name(), e.getMessage());
+            }
+        }
+
         if (enforce) {
             Text failure;
             try {
-                failure = CheckUtils.evaluate(profile, response);
+                failure = CheckUtils.evaluate(profile, response, details);
             } catch (RuntimeException e) {
                 ClientID.LOGGER.error("ClientID check failed for {}", profile.name(), e);
                 failure = KickMessages.checkError();
@@ -125,7 +137,9 @@ public final class ClientCheckTask implements ServerPlayerConfigurationTask {
             }
         }
 
-        ClientID.clientData.put(profile.id(), new ClientID.ClientData(response.version(), response.mods(), response.packs()));
+        if (details != null) {
+            ClientID.clientData.put(profile.id(), new ClientID.ClientData(response.version(), details.mods(), details.packs()));
+        }
         return true;
     }
 

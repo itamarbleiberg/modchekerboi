@@ -42,17 +42,20 @@ def generateClientInfo = tasks.register('generateClientInfo') {
     outputs.dir(outputDir)
     doLast {
         def jarFile = clientJar.get().asFile
-        def digest = java.security.MessageDigest.getInstance('SHA-256')
+        def sha256 = java.security.MessageDigest.getInstance('SHA-256')
+        def sha1 = java.security.MessageDigest.getInstance('SHA-1')
         jarFile.withInputStream { input ->
             byte[] buffer = new byte[65536]
             int read
             while ((read = input.read(buffer)) != -1) {
-                digest.update(buffer, 0, read)
+                sha256.update(buffer, 0, read)
+                sha1.update(buffer, 0, read)
             }
         }
         def file = outputDir.get().file('clientid-client.properties').asFile
         file.parentFile.mkdirs()
-        file.text = "version=${clientVersion}\nsha256=${digest.digest().encodeHex()}\nfile=${jarFile.name}\n"
+        // sha1: so the mod's own file, which is not on Modrinth, isn't flagged as an unknown mod
+        file.text = "version=${clientVersion}\nsha256=${sha256.digest().encodeHex()}\nsha1=${sha1.digest().encodeHex()}\nfile=${jarFile.name}\n"
     }
 }
 sourceSets.main.resources.srcDir(generateClientInfo)

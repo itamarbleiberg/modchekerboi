@@ -48,6 +48,12 @@ public final class KickMessages {
         return red(message.toString());
     }
 
+    public static Text tooManyMods() {
+        return red("Failed ClientID check.\n"
+                + "You have more mods or resource packs than ClientID can check.\n\n"
+                + "Remove some of them to join. " + CONTACT);
+    }
+
     public static Text timedOut() {
         return red("Failed ClientID check.\n"
                 + "Your game did not answer the ClientID check in time.\n\n"

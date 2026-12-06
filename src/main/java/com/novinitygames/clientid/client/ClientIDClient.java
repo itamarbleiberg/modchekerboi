@@ -3,6 +3,7 @@ package com.novinitygames.clientid.client;
 import com.novinitygames.clientid.client.records.ChartsS2CPayload;
 import com.novinitygames.clientid.client.records.CheckRequestS2CPayload;
 import com.novinitygames.clientid.client.util.ClientReport;
+import com.novinitygames.clientid.client.util.ModFiles;
 import com.novinitygames.clientid.client.watcher.ResourcePackWatcher;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.networking.v1.ClientConfigurationNetworking;
@@ -18,6 +19,8 @@ public class ClientIDClient implements ClientModInitializer {
     @Override
     public void onInitializeClient() {
         watcher = new ResourcePackWatcher();
+        // Hash the mod files in the background now, so the join report is ready without a delay.
+        ModFiles.start();
 
         // Fabric servers ask while the player is still on the loading screen, before the world is sent.
         // (Paper servers ask with a cookie request instead, see CookieRequestMixin.)
