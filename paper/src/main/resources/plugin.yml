@@ -1,0 +1,32 @@
+name: ClientID
+version: '${version}'
+main: dev.novinity.clientid.ClientID
+description: Requires players to have the exact ClientID mod build and checks their mods and resource packs before they join.
+# Needs Paper's configuration-phase API (Paper 1.21.11).
+api-version: '1.21.11'
+load: STARTUP
+authors: [ Novinity ]
+prefix: CLIENTID
+
+softdepend:
+  - Geyser-Spigot
+
+commands:
+  clientid:
+    description: Shows the ClientID version, reloads the config, or shows a player's mods and resource packs.
+    usage: /clientid [reload | viewmods <player> | viewpacks <player>]
+    permission: clientid.command
+
+permissions:
+  clientid.command:
+    description: Use /clientid
+    default: op
+  clientid.reload:
+    description: Use /clientid reload
+    default: op
+  clientid.viewmods:
+    description: Use /clientid viewmods
+    default: op
+  clientid.viewpacks:
+    description: Use /clientid viewpacks
+    default: op

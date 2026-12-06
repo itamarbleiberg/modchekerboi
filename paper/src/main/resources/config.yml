@@ -1,0 +1,40 @@
+# ClientID settings. After editing, run /clientid reload (this kicks everyone so they are checked again).
+
+# Kick players who don't have the ClientID mod. If false, players without the mod can join,
+# but players who have it are still checked.
+requireMod: true
+
+# Players' ClientID file must be exactly the file this server accepts (same SHA-256).
+# Catches edited or swapped mod files. /clientid shows the SHA-256.
+requireIdenticalJar: true
+
+# Link added to the kick messages that tell players to download ClientID. Leave empty for none.
+downloadLink: ""
+
+# Any mod ID or resource pack name that CONTAINS one of these is banned (any capitalisation).
+# For example, "xray" also bans "CoolXray".
+keywordBans:
+  - xray
+  - x-ray
+  - freecam
+
+# Mod IDs or resource pack names that are banned when they match exactly (any capitalisation).
+blacklist:
+  - wurst
+
+# Mod IDs or resource pack names that are never banned, even if they match keywordBans or blacklist.
+whitelist:
+  - legacy-freecam
+
+# Player names or UUIDs that skip every check: they can join without the mod and with any mods or packs.
+# Prefer UUIDs. On offline-mode servers anyone can join with any name.
+playerBypass: []
+
+# If true, only the players in playerBypass are checked and everyone else skips the checks.
+reversePlayerBypass: false
+
+# Turns off the F3 pie chart and the other debug charts for players with the mod.
+disablePieChart: false
+
+# Write every player's mods and resource packs to the console when they join. Banned ones are logged as errors.
+logModsOnJoin: true

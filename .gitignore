@@ -25,6 +25,7 @@ run/
 # ...except the Gradle wrapper and the release JAR kept at the repo root for download
 !gradle/wrapper/gradle-wrapper.jar
 !/ClientID-Fabric-*.jar
+!/ClientID-Paper-*.jar
 *.war
 *.nar
 *.ear

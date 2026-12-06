@@ -7,3 +7,6 @@ pluginManagement {
         gradlePluginPortal()
     }
 }
+
+// The Paper server plugin. It is built together with the Fabric mod because it needs the mod JAR's SHA-256.
+include 'paper'
