@@ -1,0 +1,41 @@
+name: ClientID
+version: '${version}'
+main: dev.novinity.clientid.ClientID
+description: Requires players to have the exact ClientID mod build and checks their mods and resource packs before they join.
+# Needs Paper's configuration-phase API (Paper 1.21.11).
+api-version: '1.21.11'
+load: STARTUP
+authors: [ Novinity ]
+prefix: CLIENTID
+
+softdepend:
+  - Geyser-Spigot
+
+commands:
+  clientid:
+    description: Shows the ClientID version, reloads the config, or shows a player's mods and resource packs.
+    usage: /clientid [reload | viewmods <player> | viewpacks <player> | flagged | kick <player> | trust <player>]
+    permission: clientid.command
+
+permissions:
+  clientid.command:
+    description: Use /clientid
+    default: op
+  clientid.reload:
+    description: Use /clientid reload
+    default: op
+  clientid.viewmods:
+    description: Use /clientid viewmods
+    default: op
+  clientid.viewpacks:
+    description: Use /clientid viewpacks
+    default: op
+  clientid.notify:
+    description: Get told about players with mods that aren't on Modrinth, and use /clientid flagged
+    default: op
+  clientid.kick:
+    description: Use /clientid kick (the Kick button)
+    default: op
+  clientid.trust:
+    description: Use /clientid trust (the Trust button), which adds mods to trustedMods in config.yml
+    default: op

@@ -1,0 +1,77 @@
+plugins {
+    id 'java'
+}
+
+// Same version as the Fabric mod: this plugin only accepts that exact mod build.
+version = rootProject.version
+group = 'dev.novinity'
+
+base {
+    archivesName = 'ClientID-Paper'
+}
+
+repositories {
+    maven {
+        name = 'papermc'
+        url = 'https://repo.papermc.io/repository/maven-public/'
+    }
+    maven {
+        name = 'opencollab'
+        url = 'https://repo.opencollab.dev/main/'
+    }
+}
+
+dependencies {
+    compileOnly 'io.papermc.paper:paper-api:1.21.11-R0.1-SNAPSHOT'
+    compileOnly 'org.geysermc.geyser:api:2.9.0-SNAPSHOT'
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8'
+    options.release.set(21)
+}
+
+// Writes the version and SHA-256 of the Fabric mod JAR into the plugin, so the plugin knows which
+// file players must have.
+def clientJar = rootProject.tasks.named('remapJar').flatMap { it.archiveFile }
+def clientVersion = rootProject.version.toString()
+def generateClientInfo = tasks.register('generateClientInfo') {
+    def outputDir = layout.buildDirectory.dir('generated/clientInfo')
+    inputs.file(clientJar)
+    inputs.property('clientVersion', clientVersion)
+    outputs.dir(outputDir)
+    doLast {
+        def jarFile = clientJar.get().asFile
+        def sha256 = java.security.MessageDigest.getInstance('SHA-256')
+        def sha1 = java.security.MessageDigest.getInstance('SHA-1')
+        jarFile.withInputStream { input ->
+            byte[] buffer = new byte[65536]
+            int read
+            while ((read = input.read(buffer)) != -1) {
+                sha256.update(buffer, 0, read)
+                sha1.update(buffer, 0, read)
+            }
+        }
+        def file = outputDir.get().file('clientid-client.properties').asFile
+        file.parentFile.mkdirs()
+        // sha1: so the mod's own file, which is not on Modrinth, isn't flagged as an unknown mod
+        file.text = "version=${clientVersion}\nsha256=${sha256.digest().encodeHex()}\nsha1=${sha1.digest().encodeHex()}\nfile=${jarFile.name}\n"
+    }
+}
+sourceSets.main.resources.srcDir(generateClientInfo)
+
+processResources {
+    inputs.property 'version', project.version
+    filteringCharset 'UTF-8'
+    filesMatching('plugin.yml') {
+        expand 'version': project.version
+    }
+}
+
+jar {
+    from('LICENSE')
+    // e.g. ClientID-Paper-1.2.0-fixed-1.21.11.jar, and byte-for-byte reproducible like the mod JAR
+    archiveVersion = "${project.version}-${project.minecraft_version}"
+    preserveFileTimestamps = false
+    reproducibleFileOrder = true
+}

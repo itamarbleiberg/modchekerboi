@@ -1,0 +1,33 @@
+{
+  "schemaVersion": 1,
+  "id": "clientid",
+  "version": "${version}",
+  "name": "ClientID",
+  "description": "Sends your mod and resource pack list to compatible servers. Modified build of Novinity's ClientID that requires an exact version match.",
+  "authors": ["Novinity"],
+  "contact": {
+    "sources": "https://github.com/itamarbleiberg/modchekerboi"
+  },
+  "license": "GPL-3.0-only",
+  "icon": "assets/clientid/icon.png",
+  "environment": "*",
+  "entrypoints": {
+    "client": [
+      "com.novinitygames.clientid.client.ClientIDClient"
+    ],
+    "main": [
+      "com.novinitygames.clientid.ClientID"
+    ]
+  },
+  "depends": {
+    "fabricloader": ">=${loader_version}",
+    "fabric": "*",
+    "minecraft": "${minecraft_version_range}"
+  },
+  "mixins": [
+    {
+      "config": "clientidClient.mixins.json",
+      "environment": "client"
+    }
+  ]
+}
