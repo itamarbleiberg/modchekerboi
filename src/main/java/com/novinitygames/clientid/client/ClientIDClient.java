@@ -1,15 +1,15 @@
 package com.novinitygames.clientid.client;
 
-import com.novinitygames.clientid.client.records.*;
+import com.novinitygames.clientid.ClientID;
+import com.novinitygames.clientid.client.records.ChartsS2CPayload;
+import com.novinitygames.clientid.client.records.CheckRequestS2CPayload;
+import com.novinitygames.clientid.client.records.CheckResponseC2SPayload;
 import com.novinitygames.clientid.client.util.ListerUtil;
 import com.novinitygames.clientid.client.watcher.ResourcePackWatcher;
 import net.fabricmc.api.ClientModInitializer;
+import net.fabricmc.fabric.api.client.networking.v1.ClientConfigurationNetworking;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
-import net.fabricmc.loader.api.FabricLoader;
-import net.minecraft.client.MinecraftClient;
-
-import java.util.List;
 
 public class ClientIDClient implements ClientModInitializer {
     ResourcePackWatcher watcher;
@@ -20,36 +20,20 @@ public class ClientIDClient implements ClientModInitializer {
     @Override
     public void onInitializeClient() {
         watcher = new ResourcePackWatcher();
-        ClientPlayConnectionEvents.JOIN.register((handler, sender, client) -> {
-            isConnectedToServer = true;
 
-            // Initial installation confirmation
-            ModCheckC2SPayload payload = new ModCheckC2SPayload(MinecraftClient.getInstance().getGameProfile().id().toString());
-            ClientPlayNetworking.send(payload);
+        // The server asks while the player is still on the loading screen, before the world is sent.
+        // Configuration handlers run on a network thread, so the game state is read on the client thread.
+        ClientConfigurationNetworking.registerGlobalReceiver(CheckRequestS2CPayload.ID, (payload, context) ->
+                context.client().execute(() -> context.responseSender().sendPacket(new CheckResponseC2SPayload(
+                        ClientID.VERSION,
+                        ClientID.JAR_SHA256 == null ? "" : ClientID.JAR_SHA256,
+                        ListerUtil.getMods(),
+                        ListerUtil.getEnabledPacks()
+                ))));
 
-            // Mods
-            List<String> installedModsList = ListerUtil.getMods();
-            String installedMods = String.join(",", installedModsList);
+        ClientPlayConnectionEvents.JOIN.register((handler, sender, client) -> isConnectedToServer = true);
 
-            ModListC2SPayload payload2 = new ModListC2SPayload(installedMods);
-            ClientPlayNetworking.send(payload2);
-
-            // Resource packs
-            List<String> enabledPacksList = ListerUtil.getEnabledPacks();
-            String enabledPacks = String.join(",", enabledPacksList);
-
-            PackListC2SPayload payload3 = new PackListC2SPayload(enabledPacks);
-            ClientPlayNetworking.send(payload3);
-
-            // Version
-            FabricLoader.getInstance().getModContainer("clientid").ifPresent(modContainer -> {
-                String version = modContainer.getMetadata().getVersion().getFriendlyString();
-                VersionC2SPayload payload4 = new VersionC2SPayload(version);
-                ClientPlayNetworking.send(payload4);
-            });
-        });
-
-        ClientPlayConnectionEvents.DISCONNECT.register((handler, sender) -> {
+        ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
             isConnectedToServer = false;
             pieChartDisabled = false;
         });

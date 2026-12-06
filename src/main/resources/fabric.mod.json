@@ -3,10 +3,12 @@
   "id": "clientid",
   "version": "${version}",
   "name": "ClientID",
-  "description": "Sends your mod and resource pack list to compatible servers",
+  "description": "Sends your mod and resource pack list to compatible servers. Modified build of Novinity's ClientID that requires an exact version match.",
   "authors": ["Novinity"],
-  "contact": {},
-  "license": "All-Rights-Reserved",
+  "contact": {
+    "sources": "https://github.com/itamarbleiberg/modchekerboi"
+  },
+  "license": "GPL-3.0-only",
   "icon": "assets/clientid/icon.png",
   "environment": "*",
   "entrypoints": {
@@ -26,10 +28,6 @@
     {
       "config": "clientidClient.mixins.json",
       "environment": "client"
-    },
-    {
-      "config": "clientidServer.mixins.json",
-      "environment": "server"
     }
   ]
 }

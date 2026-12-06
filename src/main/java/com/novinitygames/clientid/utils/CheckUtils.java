@@ -1,52 +1,89 @@
 package com.novinitygames.clientid.utils;
 
+import com.mojang.authlib.GameProfile;
 import com.novinitygames.clientid.ClientID;
+import com.novinitygames.clientid.client.records.CheckResponseC2SPayload;
 import com.novinitygames.clientid.config.ConfigManager;
-import net.minecraft.server.network.ServerPlayerEntity;
+import net.minecraft.text.Text;
 
 import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
 
 public class CheckUtils {
-    public static ArrayList<String> CheckIllicitMods(ServerPlayerEntity player) {
-        ArrayList<String> bannedMods = new ArrayList<>();
+    /**
+     * Checks a client's answer against the config.
+     *
+     * @return the kick message, or null if the player may join
+     */
+    public static Text evaluate(GameProfile profile, CheckResponseC2SPayload answer) {
+        if (!ClientID.VERSION.equals(answer.version())) {
+            ClientID.LOGGER.warn("{} has ClientID {} but this server requires exactly {}", profile.name(), answer.version(), ClientID.VERSION);
+            return KickMessages.wrongVersion(answer.version());
+        }
 
-        ArrayList<String> keywordBans = new ArrayList<>() {{
-            for (String s : ConfigManager.CONFIG.keywordBans) {
-                add(s.toLowerCase());
-            }
-        }};
-        ArrayList<String> blacklist = new ArrayList<>() {{
-            for (String s : ConfigManager.CONFIG.blacklist) {
-                add(s.toLowerCase());
-            }
-        }};
-        ArrayList<String> whitelist = new ArrayList<>() {{
-            for (String s : ConfigManager.CONFIG.whitelist) {
-                add(s.toLowerCase());
-            }
-        }};
-        for (String mod : ClientID.modLists.get(player)) {
-            String lowercase = mod.toLowerCase();
+        if (ConfigManager.CONFIG.requireIdenticalJar && ClientID.JAR_SHA256 != null
+                && !ClientID.JAR_SHA256.equalsIgnoreCase(answer.jarHash())) {
+            ClientID.LOGGER.warn("{}'s ClientID JAR does not match the server's (client SHA-256: {})", profile.name(),
+                    answer.jarHash().isEmpty() ? "unavailable" : answer.jarHash());
+            return KickMessages.modifiedJar();
+        }
+
+        boolean log = ConfigManager.CONFIG.logModsOnJoin;
+        if (log) ClientID.LOGGER.info("{}'s Mods:", profile.name());
+        List<String> bannedMods = findBanned(answer.mods(), log);
+        if (log) ClientID.LOGGER.info("{}'s Enabled Packs:", profile.name());
+        List<String> bannedPacks = findBanned(answer.packs(), log);
+
+        if (!bannedMods.isEmpty() || !bannedPacks.isEmpty()) {
+            return KickMessages.bannedContent(bannedMods, bannedPacks);
+        }
+        return null;
+    }
+
+    /**
+     * Applies the whitelist, blacklist and keywordBans from the config to mod IDs or resource pack names.
+     * Matching is case-insensitive and keywords match anywhere in the name.
+     */
+    public static List<String> findBanned(List<String> names, boolean log) {
+        List<String> keywordBans = lowercase(ConfigManager.CONFIG.keywordBans);
+        List<String> blacklist = lowercase(ConfigManager.CONFIG.blacklist);
+        List<String> whitelist = lowercase(ConfigManager.CONFIG.whitelist);
+
+        List<String> banned = new ArrayList<>();
+        for (String name : names) {
+            String lowercase = name.toLowerCase(Locale.ROOT);
             boolean illicit = false;
             if (!whitelist.contains(lowercase)) {
                 if (blacklist.contains(lowercase)) {
                     illicit = true;
                 } else {
-                    for (String st : keywordBans) {
-                        if (lowercase.contains(st)) {
+                    for (String keyword : keywordBans) {
+                        // An empty keyword would match every name and lock everyone out.
+                        if (!keyword.isEmpty() && lowercase.contains(keyword)) {
                             illicit = true;
+                            break;
                         }
                     }
                 }
             }
             if (illicit) {
-                bannedMods.add(lowercase);
-                if (ConfigManager.CONFIG.logModsOnJoin) ClientID.LOGGER.error("- " + mod);
-            } else {
-                if (ConfigManager.CONFIG.logModsOnJoin) ClientID.LOGGER.info("- " + mod);
+                banned.add(name);
+                if (log) ClientID.LOGGER.error("- " + name);
+            } else if (log) {
+                ClientID.LOGGER.info("- " + name);
             }
         }
+        return banned;
+    }
 
-        return bannedMods;
+    // Locale.ROOT: with the default locale on a Turkish-language server, "I" lowercases to a
+    // dotless "ı", so a name like "KillAura" would not match the keyword "killaura".
+    private static List<String> lowercase(List<String> values) {
+        List<String> result = new ArrayList<>();
+        for (String value : values) {
+            if (value != null) result.add(value.trim().toLowerCase(Locale.ROOT));
+        }
+        return result;
     }
 }

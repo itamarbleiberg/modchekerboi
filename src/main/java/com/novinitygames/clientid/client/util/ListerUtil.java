@@ -1,5 +1,6 @@
 package com.novinitygames.clientid.client.util;
 
+import com.novinitygames.clientid.client.records.CheckResponseC2SPayload;
 import net.fabricmc.loader.api.FabricLoader;
 import net.fabricmc.loader.api.ModContainer;
 import net.fabricmc.loader.api.metadata.ModMetadata;
@@ -24,19 +25,20 @@ public class ListerUtil {
     }
 
     public static ArrayList<String> getEnabledPacks() {
+        ArrayList<String> list = new ArrayList<>();
         MinecraftClient client = MinecraftClient.getInstance();
-        if (client == null) return null;
+        if (client == null) return list;
 
         ResourcePackManager rpm = client.getResourcePackManager();
         Collection<ResourcePackProfile> enabled = rpm.getEnabledProfiles();
 
-        ArrayList<String> list = new ArrayList<>();
-
         for (ResourcePackProfile profile : enabled) {
             Text display = profile.getDisplayName();
-            String name = display == null ? "<unknown>" : display.getLiteralString();
-            if (name == null) {
-                continue;
+            // getString() instead of getLiteralString(): packs with translated names (built-in and
+            // mod-provided packs) returned null before and were left out of the list.
+            String name = display == null ? profile.getId() : display.getString();
+            if (name.length() > CheckResponseC2SPayload.MAX_NAME_LENGTH) {
+                name = name.substring(0, CheckResponseC2SPayload.MAX_NAME_LENGTH);
             }
             list.add(name);
         }

@@ -26,7 +26,6 @@ dependencies {
     modImplementation "net.fabricmc:fabric-loader:${project.loader_version}"
 
     modImplementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_version}"
-    modImplementation('me.lucko:fabric-permissions-api:0.4.0')
 }
 
 processResources {
@@ -67,9 +66,15 @@ java {
 }
 
 jar {
-    from("LICENSE") {
-        rename { "${it}_${project.archivesBaseName}" }
+    // The licence file in this repo is spelled LICENCE; "LICENSE" matched nothing, so it was never packaged.
+    from("LICENCE") {
+        rename { "${it}_${base.archivesName.get()}" }
     }
+}
+
+// Release file name, e.g. ClientID-Fabric-1.1.4-fixed.2-1.21.11.jar
+remapJar {
+    archiveVersion = "${project.version}-${project.minecraft_version}"
 }
 
 // configure the maven publication

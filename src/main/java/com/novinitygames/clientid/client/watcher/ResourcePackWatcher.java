@@ -48,9 +48,7 @@ public class ResourcePackWatcher implements SimpleSynchronousResourceReloadListe
 
         if (!added.isEmpty() || !removed.isEmpty()) {
             if (ClientIDClient.isConnectedToServer && ClientPlayNetworking.canSend(PackListC2SPayload.ID)) {
-                String enabledPacks = String.join(",", ListerUtil.getEnabledPacks());
-                PackListC2SPayload payload = new PackListC2SPayload(enabledPacks);
-                ClientPlayNetworking.send(payload);
+                ClientPlayNetworking.send(new PackListC2SPayload(ListerUtil.getEnabledPacks()));
             }
         }
 
